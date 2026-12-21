@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StreamHub</title>
+<style>
+:root{
+  --bg:#0a0c13;--surface:#141825;--surface2:#1b2030;--fg:#eef0f7;--muted:#9aa2b8;--line:#242a3b;
+  --accent:#8b7cff;--accent2:#4cc9f0;--accent-fg:#0a0c13;--chip:#1d2233;--glow:rgba(139,124,255,.2);--shadow:0 8px 30px rgba(0,0,0,.45);
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background-color:var(--bg);background-image:radial-gradient(900px 420px at 50% -140px,var(--glow),transparent);background-repeat:no-repeat;
+  color:var(--fg);font:15px/1.5 var(--font);
+  padding:36px max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left))}
+.wrap{max-width:1040px;margin:0 auto}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+h1{margin:0;font-weight:800;font-size:clamp(2.2rem,8vw,3.4rem);letter-spacing:-.04em;line-height:1}
+a.home{color:inherit;text-decoration:none;cursor:pointer}
+h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{margin:8px 0 22px;color:var(--muted);font-size:1.02rem}
+
+.bar{position:sticky;top:8px;z-index:5;display:flex;gap:8px;padding:8px;border-radius:20px;
+  background:color-mix(in srgb,var(--surface) 78%,transparent);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--line);box-shadow:var(--shadow)}
+.bar input{flex:1;min-width:0;height:48px;padding:0 16px;font-size:1.05rem;background:var(--surface2);border:1.5px solid transparent;border-radius:14px}
+.bar input::placeholder{color:var(--muted)}
+.bar input:focus{outline:none;border-color:var(--accent)}
+.bar select{height:48px;padding:0 12px;background:var(--surface2);border:1.5px solid transparent;border-radius:14px;cursor:pointer}
+
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.lbl{font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.seg{display:inline-flex;background:var(--chip);border-radius:12px;padding:3px}
+.seg button{border:0;background:transparent;padding:7px 16px;border-radius:9px;cursor:pointer;font-weight:600;font-size:.9rem;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--fg);box-shadow:0 1px 3px rgb(0 0 0/.18)}
+.acts2{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+.pill{border:1.5px solid var(--line);background:var(--surface);padding:7px 16px;border-radius:999px;cursor:pointer;font-weight:600;font-size:.88rem}
+.pill:hover{border-color:var(--accent)}
+.pill[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.pill.plus{background:linear-gradient(90deg,var(--accent),var(--accent2));border-color:transparent;color:var(--accent-fg);font-weight:700}
+#platRow{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-4px;padding:2px 4px}
+#platRow::-webkit-scrollbar{display:none}
+#platRow>*{flex:none}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1.5px solid var(--line);background:var(--surface);padding:4px 14px 4px 5px;border-radius:999px;cursor:pointer;font-size:.85rem;font-weight:600}
+.chip.nolg{padding-left:14px}
+.chip img{width:24px;height:24px;border-radius:50%}
+.chip[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--surface))}
+
+.status{margin:26px 0 12px;color:var(--muted);font-size:.9rem;font-weight:500}
+.status.err{color:#e5484d}
+
+ul{list-style:none;margin:0;padding:0}
+#results{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px}
+.card{position:relative;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow);cursor:pointer}
+.poster{display:block;width:100%;aspect-ratio:2/3;height:auto;object-fit:cover;background:var(--chip)}
+.cbody{padding:12px 12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+h3{margin:0;font-size:1.02rem;font-weight:700;line-height:1.25;letter-spacing:-.01em;text-wrap:balance}
+.meta{color:var(--muted);font-size:.8rem}
+.ov{margin:0;color:var(--muted);font-size:.84rem;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.save{position:absolute;top:10px;right:10px;z-index:1;border:0;background:rgba(10,12,19,.68);color:#fff;border-radius:999px;padding:5px 12px;cursor:pointer;font-size:.78rem;font-weight:600;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.save[aria-pressed=true]{background:var(--accent);color:var(--accent-fg)}
+.trailer{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;margin-top:2px;padding:5px 12px;border-radius:999px;background:color-mix(in srgb,var(--accent) 18%,var(--chip));color:var(--fg);text-decoration:none;font-size:.8rem;font-weight:700;transition:background .15s}
+.trailer:hover{background:color-mix(in srgb,var(--accent) 34%,var(--chip))}
+.trailer svg{width:11px;height:11px;fill:currentColor}
+.grp{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:4px}
+.grp .lbl{width:100%}
+.prov{display:inline-flex;align-items:center;gap:6px;background:var(--chip);border-radius:999px;padding:2px 10px 2px 3px;font-size:.78rem;font-weight:600}
+.prov img{width:20px;height:20px;border-radius:50%}
+.prov.mine{box-shadow:inset 0 0 0 1.5px var(--accent2)}
+a.prov{color:inherit;text-decoration:none;transition:background .15s}
+a.prov:hover{background:color-mix(in srgb,var(--accent) 22%,var(--chip))}
+.none{color:var(--muted);font-size:.88rem}
+.more{margin:22px auto 0;display:block;border:0;background:linear-gradient(90deg,var(--accent),var(--accent2));color:var(--accent-fg);border-radius:999px;padding:11px 28px;cursor:pointer;font-weight:700}
+
+/* Fenster */
+.dlg{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:rgba(5,6,10,.74);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.panel{position:relative;width:min(760px,100%);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-radius:22px 22px 0 0;box-shadow:var(--shadow)}
+.inner{overflow-y:auto;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+.x{position:absolute;top:12px;right:12px;z-index:2;width:38px;height:38px;border:0;border-radius:50%;background:rgba(10,12,19,.7);color:#fff;font-size:1.5rem;line-height:1;cursor:pointer}
+.hero{height:200px;background-color:var(--chip);background-size:cover;background-position:center top;position:relative}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,transparent 40%,var(--surface))}
+.dbody{padding:0 20px;margin-top:-56px;position:relative;z-index:1}
+.mbody{padding:20px}
+.mhead{padding:18px 56px 0 20px}
+.mhead h2{margin:6px 0 0;font-size:1.4rem;font-weight:800;letter-spacing:-.02em}
+.back{border:0;background:transparent;color:var(--accent);cursor:pointer;font-weight:600;padding:0}
+.dhead{display:flex;gap:16px;align-items:flex-end}
+.dposter{width:104px;flex:none;aspect-ratio:2/3;object-fit:cover;border-radius:12px;background:var(--chip);box-shadow:var(--shadow)}
+.dhead h2{margin:0 0 4px;font-size:1.5rem;font-weight:800;letter-spacing:-.02em;line-height:1.15;text-wrap:balance}
+.rate{display:inline-block;margin-top:6px;padding:2px 10px;border-radius:999px;background:var(--chip);font-weight:700;font-size:.82rem}
+.tagline{margin:10px 0 0;color:var(--muted);font-style:italic}
+.dtext{margin:14px 0 0;line-height:1.6}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.dsave,.mini{border:1.5px solid var(--line);background:transparent;border-radius:999px;padding:5px 14px;cursor:pointer;font-size:.8rem;font-weight:700}
+.dsave[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.dh{margin:22px 0 6px;font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dbody .prov{font-size:.85rem;padding:3px 12px 3px 4px}
+.dbody .prov img{width:24px;height:24px}
+.cast{color:var(--muted);font-size:.9rem;line-height:1.6}
+.cast b{color:var(--fg);font-weight:600}
+
+/* Plus und Unterseiten */
+.btn{border:0;background:linear-gradient(90deg,var(--accent),var(--accent2));color:var(--accent-fg);border-radius:12px;padding:11px 22px;cursor:pointer;font-weight:700;display:inline-block;text-decoration:none}
+.btn.ghost{background:transparent;border:1.5px solid var(--line);color:var(--fg)}
+.upsell{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,var(--surface2)),var(--surface2));border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:18px}
+.upsell h3{margin:0 0 4px;font-size:1.2rem}
+.reason{margin:0 0 12px;color:var(--accent2);font-weight:600}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.plan{display:flex;flex-direction:column;gap:2px;border:1.5px solid var(--line);background:var(--surface);border-radius:14px;padding:12px;cursor:pointer}
+.plan:has(input:checked){border-color:var(--accent)}
+.plan input{position:absolute;opacity:0;pointer-events:none}
+.plan b{font-size:1.1rem}
+.plan span{color:var(--muted);font-size:.8rem}
+.fine{color:var(--muted);font-size:.78rem;margin:10px 0 0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;gap:3px;text-align:left;border:1px solid var(--line);background:var(--surface2);border-radius:14px;padding:14px;cursor:pointer}
+.tile:hover{border-color:var(--accent)}
+.tile b{font-size:.98rem}
+.tile span{color:var(--muted);font-size:.82rem}
+.tile i{font-style:normal;font-size:.7rem;font-weight:700;color:var(--accent2)}
+.chk{display:flex;gap:10px;align-items:center;margin:0 0 14px;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.prices{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.prow{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--surface2);border-radius:12px;padding:8px 12px}
+.prow input{width:110px;height:38px;padding:0 10px;background:var(--bg);border:1.5px solid var(--line);border-radius:10px}
+.sbtn{border:1.5px solid var(--line);background:var(--chip);border-radius:999px;padding:3px 12px;cursor:pointer;font-weight:700;font-size:.8rem}
+.sbtn[aria-pressed=true]{background:var(--accent2);border-color:var(--accent2);color:var(--accent-fg)}
+.item{background:var(--surface2);border-radius:14px;padding:12px;margin-bottom:10px}
+.item b{display:block;margin-bottom:2px}
+.item .go{border:0;background:transparent;color:var(--fg);font-weight:700;padding:0;cursor:pointer;text-align:left;font-size:1rem}
+.result{background:var(--surface2);border-radius:14px;padding:14px;margin-bottom:12px}
+.result b.big{font-size:1.1rem}
+.good{color:var(--accent2);font-weight:700}
+.crow{display:flex;gap:12px;align-items:center;background:var(--surface2);border-radius:14px;padding:10px;margin-bottom:8px}
+.cthumb{width:46px;height:69px;object-fit:cover;border-radius:8px;background:var(--chip);flex:none}
+.crow>div{flex:1;min-width:0}
+.field{width:100%;min-height:46px;padding:10px 12px;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;margin:6px 0 8px;word-break:break-all}
+.nitem{padding:10px 0;border-bottom:1px solid var(--line)}
+.nitem small{color:var(--muted);display:block}
+.nitem.new{border-left:3px solid var(--accent2);padding-left:10px}
+.legalbar{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center}
+.legalbar button{border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:.8rem;padding:4px 0}
+.legalbar button:hover{color:var(--fg);text-decoration:underline}
+.legal h4{margin:20px 0 6px;font-size:.95rem}
+.legal p,.legal li{color:var(--muted);font-size:.9rem;line-height:1.6;margin:0 0 8px}
+.legal ul{margin:0 0 8px;padding-left:20px}
+.legal b{color:var(--fg)}
+.legal .stand{font-size:.78rem}
+.legal .hint{background:var(--surface2);border-left:3px solid var(--accent2);padding:10px 12px;border-radius:8px;color:var(--fg);font-size:.82rem}
+.chk.small{font-size:.82rem;color:var(--muted);align-items:flex-start}
+.chk.small input{margin-top:3px}
+.chk a{color:var(--accent2)}
+.err{color:#e5484d}
+
+@media (min-width:700px){
+  #results{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:18px}
+  .dlg{align-items:center;padding:24px}.panel{border-radius:22px;max-height:88vh}.hero{height:260px}
+}
+@media (max-width:480px){.acts2{margin-left:0}}
+@media (prefers-reduced-motion:no-preference){
+  .card{transition:transform .18s,border-color .18s}
+  .card:hover{transform:translateY(-3px);border-color:var(--accent)}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1><a href="./" id="home" class="home" aria-label="StreamHub Startseite">Stream<span>Hub</span></a></h1>
+  <p class="tag">Titel eingeben und sehen, wo er gerade läuft.</p>
+
+  <div class="bar">
+    <input id="q" type="search" placeholder="Serie oder Film suchen" autocomplete="off" aria-label="Suche">
+    <select id="region" aria-label="Land">
+      <option value="DE">DE</option><option value="AT">AT</option><option value="CH">CH</option>
+      <option value="US">US</option><option value="GB">GB</option><option value="FR">FR</option>
+    </select>
+  </div>
+  <div class="row">
+    <div class="seg" id="typeSeg">
+      <button type="button" data-t="" aria-pressed="true">Alle</button>
+      <button type="button" data-t="movie" aria-pressed="false">Filme</button>
+      <button type="button" data-t="tv" aria-pressed="false">Serien</button>
+    </div>
+    <div class="acts2">
+      <button class="pill" id="svcBtn" type="button">Meine Dienste</button>
+      <button class="pill" id="savedBtn" type="button" aria-pressed="false">Merkliste</button>
+      <button class="pill plus" id="plusBtn" type="button">Plus</button>
+    </div>
+  </div>
+  <div class="row" id="platRow" hidden></div>
+  <p class="status" id="status" aria-live="polite"></p>
+  <ul id="results"></ul>
+  <button class="more" id="more" type="button" hidden>Mehr laden</button>
+  <footer class="legalbar" id="legalbar">
+    <button type="button" data-legal="impressum">Impressum</button>
+    <button type="button" data-legal="datenschutz">Datenschutz</button>
+    <button type="button" data-legal="agb">AGB</button>
+    <button type="button" data-legal="widerruf">Widerruf</button>
+    <button type="button" data-cancel="1">Verträge hier kündigen</button>
+    <button type="button" data-legal="quellen">Quellen</button>
+  </footer>
+</div>
+
+<div class="dlg" id="dlg" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+    <button class="x" id="dClose" type="button" aria-label="Schließen">×</button>
+    <div class="inner" id="dBody"></div>
+  </div>
+</div>
+
+<script>
+/* ===== Einstellungen ===== */
+var API = "https://api.themoviedb.org/3", IMG = "https://image.tmdb.org/t/p/", SA_URL = "https://api.movieofthenight.com/v4";
+var DEFAULT_TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiI4YzYwZDY2M2ExNWRiNTdjYmJlOWJiZWE0NTNhMjYzNyIsIm5iZiI6MTc5Nzg0Mjg2Ny45ODIsInN1YiI6IjZiMjhlN2IzNzgzMGUwYmEzNGM5NGE4ZSIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.tgO4UXpruR4iH9egvkeeQwmNS2yFd4-KV2l5rcCeb4w";
+var DEFAULT_SA = "motn-key-v4-h8P5sEBhno40knsCuSqtNYzyhWJCY9ub";
+var FREE_LIMIT = 10;                       // Titel auf der kostenlosen Merkliste
+var PRICES = { monthly:"2,99 €", yearly:"24,99 €" };
+// Hier später die Bezahl-Links eintragen (z. B. Stripe Payment Links). Leer = Demo-Freischaltung.
+var PAY = { monthly:"", yearly:"", portal:"" };   // portal = Link zum Kundenportal (z. B. Stripe) zum Kündigen
+// Angaben für Impressum und Rechtstexte. Bitte ausfüllen, leere Felder erscheinen als [ ... eintragen].
+var LEGAL = {
+  name:"", street:"", city:"", email:"", phone:"", ustid:"", hosting:"", authority:"",
+  vat:"Alle Preise verstehen sich inklusive der gesetzlichen Umsatzsteuer.",
+  stand:"Dezember 2026"
+};
+var GROUPS = [["flatrate","Im Abo"],["free","Kostenlos"],["ads","Mit Werbung"],["rent","Leihen"],["buy","Kaufen"]];
+
+var $ = function(id){ return document.getElementById(id); };
+var ls = {
+  get: function(k, d){ try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set: function(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+function region(){ return $("region").value; }
+
+var S = {
+  q:"", page:1, total:0, type:"", plats:{}, savedOnly:false, items:[], seq:0, pool:{}, deep:{},
+  saved: ls.get("streamhub-saved", {}), plus: ls.get("sh2-plus", false),
+  services: ls.get("sh2-services", {}), onlyMine: ls.get("sh2-onlymine", false),
+  watched: ls.get("sh2-watched", {}), snap: ls.get("sh2-snap", {}), notes: ls.get("sh2-notes", []),
+  modal: null, dd: null, refresh: null
+};
+function persist(){ ls.set("streamhub-saved", S.saved); }
+
+/* ===== TMDB ===== */
+var cache = {};
+function api(path, params){
+  var u = new URL(API + path);
+  Object.keys(params || {}).forEach(function(k){ u.searchParams.set(k, params[k]); });
+  var key = u.toString();
+  if (cache[key]) return Promise.resolve(cache[key]);
+  return fetch(key, { headers:{ Authorization:"Bearer " + DEFAULT_TOKEN, accept:"application/json" } }).then(function(r){
+    if (r.status === 401) throw new Error("Token ungültig");
+    if (!r.ok) throw new Error("TMDB-Fehler " + r.status);
+    return r.json();
+  }).then(function(j){ cache[key] = j; return j; });
+}
+function pick(l){ return (l || []).map(function(p){ return { id:p.provider_id, name:p.provider_name, logo:p.logo_path }; }); }
+function enrich(raw, type){
+  type = type || raw.media_type;
+  var base = { id:raw.id, type:type, title:raw.title || raw.name, year:(raw.release_date || raw.first_air_date || "").slice(0, 4), overview:raw.overview || "", poster:raw.poster_path };
+  return api("/" + type + "/" + raw.id + "/watch/providers").then(function(wp){
+    var r = (wp.results || {})[region()] || {};
+    base.link = r.link || "";
+    base.prov = { flatrate:pick(r.flatrate), free:pick(r.free), ads:pick(r.ads), rent:pick(r.rent), buy:pick(r.buy) };
+    S.pool[type + raw.id] = base; return base;
+  }).catch(function(){ base.prov = {}; S.pool[type + raw.id] = base; return base; });
+}
+function avail(i){ var out = []; ["flatrate","free","ads"].forEach(function(g){ out = out.concat((i.prov || {})[g] || []); }); return out; }
+function findItem(key){ return S.pool[key] || null; }
+function savedCount(){ return Object.keys(S.saved).length; }
+function hasServices(){ return Object.keys(S.services).length > 0; }
+
+/* ===== Links zu den Diensten ===== */
+var SEARCH = [
+  ["netflix","https://www.netflix.com/search?q="],
+  ["prime video","https://www.primevideo.com/search/?phrase="],
+  ["amazon","https://www.primevideo.com/search/?phrase="],
+  ["apple tv","https://tv.apple.com/search?term="],
+  ["youtube","https://www.youtube.com/results?search_query="],
+  ["google play","https://play.google.com/store/search?c=movies&q="],
+  ["crunchyroll","https://www.crunchyroll.com/search?q="],
+  ["ard mediathek","https://www.ardmediathek.de/suche/"],
+  ["zdf","https://www.zdf.de/suche?q="]
+];
+var SITES = [
+  ["disney","disneyplus.com"], ["paramount","paramountplus.com"], ["rtl","plus.rtl.de"],
+  ["wow","wowtv.de"], ["sky","sky.de"], ["joyn","joyn.de"], ["max","max.com"],
+  ["magenta","magentatv.de"], ["mubi","mubi.com"], ["arte","arte.tv"]
+];
+function nrm(s){ return String(s).toLowerCase().replace(/\+/g, " plus").replace(/[^a-z0-9]/g, ""); }
+function deepOf(i){ return S.deep[i.type + i.id + region().toLowerCase()]; }
+function provUrl(name, title, deep){
+  var n = name.toLowerCase(), k, g = "https://www.google.com/search?q=";
+  if (deep){
+    var nn = nrm(name);
+    for (var d in deep) if (d === nn || (nn.length > 3 && d.length > 3 && (d.indexOf(nn) !== -1 || nn.indexOf(d) !== -1))) return deep[d];
+  }
+  for (k = 0; k < SITES.length; k++) if (n.indexOf(SITES[k][0]) !== -1) return g + encodeURIComponent("site:" + SITES[k][1] + " " + title);
+  for (k = 0; k < SEARCH.length; k++) if (n.indexOf(SEARCH[k][0]) !== -1) return SEARCH[k][1] + encodeURIComponent(title);
+  return g + encodeURIComponent(title + " " + name + " streamen");
+}
+function provRows(i){
+  var deep = deepOf(i);
+  return GROUPS.map(function(g){
+    var p = (i.prov || {})[g[0]] || [];
+    if (!p.length) return "";
+    return '<div class="grp"><span class="lbl">' + g[1] + '</span>' + p.map(function(x){
+      var inner = (x.logo ? '<img src="' + IMG + 'w45' + x.logo + '" alt="">' : '') + esc(x.name);
+      var mine = S.plus && S.services[x.id] ? " mine" : "";
+      return '<a class="prov' + mine + '" target="_blank" rel="noopener noreferrer" href="' + esc(provUrl(x.name, i.title, deep)) + '">' + inner + '</a>';
+    }).join("") + '</div>';
+  }).join("") || '<div class="none">Für dieses Land aktuell nirgends verfügbar.</div>';
+}
+
+/* ===== Direkt-Links (Streaming Availability API) ===== */
+function sa(path, country){
+  return fetch(SA_URL + path + "?country=" + country, { headers:{ "X-API-Key": DEFAULT_SA } }).then(function(r){
+    if (r.status === 401 || r.status === 403){ var e = new Error("Schlüssel ungültig oder Limit erreicht"); e.status = r.status; throw e; }
+    if (!r.ok){ var e2 = new Error("Fehler " + r.status); e2.status = r.status; throw e2; }
+    return r.json();
+  });
+}
+function getDeep(item){
+  var c = region().toLowerCase(), key = item.type + item.id + c;
+  if (S.deep[key]) return Promise.resolve(S.deep[key]);
+  return sa("/shows/" + item.type + "/" + item.id, c).catch(function(e){
+    if (e.status === 404 || e.status === 400){
+      return api("/" + item.type + "/" + item.id + "/external_ids").then(function(ex){
+        if (!ex.imdb_id) throw e;
+        return sa("/shows/" + ex.imdb_id, c);
+      });
+    }
+    throw e;
+  }).then(function(show){
+    var opts = (show.streamingOptions || {})[c] || [], map = {};
+    opts.forEach(function(o){
+      var nm = nrm((o.service && (o.service.name || o.service.id)) || "");
+      if (nm && !map[nm] && (o.link || o.videoLink)) map[nm] = o.link || o.videoLink;
+    });
+    S.deep[key] = map; return map;
+  });
+}
+
+/* ===== Liste ===== */
+function load(append){
+  var my = ++S.seq;
+  if (S.savedOnly){ loadSaved(my); return; }
+  if (!append){ S.page = 1; S.items = []; $("status").className = "status"; $("status").textContent = "Lade …"; }
+  var call = S.q ? api("/search/multi", { query:S.q, page:S.page, language:"de-DE", include_adult:"false" })
+                 : api("/trending/all/week", { page:S.page, language:"de-DE" });
+  call.then(function(d){
+    S.total = d.total_pages || 1;
+    var raws = (d.results || []).filter(function(r){ return r.media_type === "movie" || r.media_type === "tv"; });
+    return Promise.all(raws.map(function(r){ return enrich(r); }));
+  }).then(function(items){
+    if (my !== S.seq) return;
+    S.items = S.items.concat(items); render();
+  }).catch(function(e){
+    if (my !== S.seq) return;
+    $("status").className = "status err"; $("status").textContent = "Fehler: " + e.message;
+  });
+}
+function loadSaved(my){
+  Promise.all(Object.keys(S.saved).map(function(k){ var s = S.saved[k]; return enrich(s, s.type); })).then(function(items){
+    if (my !== S.seq) return; S.items = items; S.total = 1; render();
+  });
+}
+function card(i){
+  var key = i.type + i.id, on = !!S.saved[key];
+  var tUrl = "https://www.youtube.com/results?search_query=" + encodeURIComponent(i.title + " " + i.year + " Trailer Deutsch");
+  return '<li class="card" data-k="' + key + '">' +
+    '<button class="save" type="button" data-k="' + key + '" aria-pressed="' + on + '">' + (on ? "Gemerkt" : "Merken") + '</button>' +
+    (i.poster ? '<img class="poster" loading="lazy" src="' + IMG + 'w342' + i.poster + '" alt="">' : '<div class="poster"></div>') +
+    '<div class="cbody"><h3>' + esc(i.title) + '</h3><div class="meta">' + esc(i.year) + ' · ' + (i.type === "tv" ? "Serie" : "Film") + '</div>' +
+    (i.overview ? '<p class="ov">' + esc(i.overview) + '</p>' : '') +
+    '<a class="trailer" target="_blank" rel="noopener noreferrer" href="' + esc(tUrl) + '"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg>Trailer</a>' +
+    provRows(i) + '</div></li>';
+}
+function unread(){ return S.notes.filter(function(n){ return !n.read; }).length; }
+function updateButtons(){
+  var n = savedCount();
+  $("savedBtn").textContent = "Merkliste (" + n + (S.plus ? "" : "/" + FREE_LIMIT) + ")";
+  var u = unread();
+  $("plusBtn").textContent = S.plus ? "Plus ✓" + (u ? " · " + u : "") : "Plus";
+}
+function render(){
+  var items = S.items.filter(function(i){ return !S.type || i.type === S.type; });
+  var mine = S.plus && S.onlyMine && hasServices();
+  if (mine) items = items.filter(function(i){ return avail(i).some(function(p){ return S.services[p.id]; }); });
+  var seen = {}, pl = [];
+  S.items.forEach(function(i){ avail(i).forEach(function(p){ if (!seen[p.id]){ seen[p.id] = 1; pl.push(p); } }); });
+  pl.sort(function(a, b){ return a.name.localeCompare(b.name); });
+  var showMine = S.plus && hasServices();
+  var row = $("platRow");
+  row.hidden = !pl.length && !showMine;
+  row.innerHTML = '<span class="lbl">Dienst</span>' +
+    (showMine ? '<button class="chip nolg" type="button" data-mine="1" aria-pressed="' + !!S.onlyMine + '">Nur meine Dienste</button>' : '') +
+    pl.map(function(p){
+      return '<button class="chip" type="button" data-id="' + p.id + '" aria-pressed="' + !!S.plats[p.id] + '">' + (p.logo ? '<img src="' + IMG + 'w45' + p.logo + '" alt="">' : '') + esc(p.name) + '</button>';
+    }).join("");
+  var active = Object.keys(S.plats).filter(function(k){ return S.plats[k]; });
+  if (active.length) items = items.filter(function(i){ return avail(i).some(function(p){ return S.plats[p.id]; }); });
+  $("results").innerHTML = items.map(card).join("");
+  $("more").hidden = S.savedOnly || S.page >= S.total;
+  $("status").className = "status";
+  $("status").textContent = items.length ? (S.savedOnly ? "Deine Merkliste" : (S.q ? "" : "Aktuell beliebt")) :
+    (S.savedOnly ? "Noch nichts gemerkt." : (mine ? "Nichts davon läuft bei deinen Diensten." : "Nichts gefunden."));
+  updateButtons();
+}
+
+/* ===== Merken ===== */
+function toggleSave(key){
+  var it = findItem(key); if (!it) return false;
+  if (S.saved[key]){ delete S.saved[key]; }
+  else {
+    if (!S.plus && savedCount() >= FREE_LIMIT){ showPlus("Du hast " + FREE_LIMIT + " Titel gemerkt. Mit Plus ist die Merkliste unbegrenzt."); return false; }
+    S.saved[key] = { id:it.id, type:it.type, title:it.title, release_date:it.year, overview:it.overview, poster_path:it.poster };
+  }
+  persist(); updateButtons(); return true;
+}
+
+/* ===== Fenster ===== */
+function show(name, html){
+  var same = S.modal === name;
+  S.modal = name; $("dBody").innerHTML = html;
+  if (!same){ $("dlg").hidden = false; document.body.style.overflow = "hidden"; $("dBody").scrollTop = 0; $("dClose").focus(); }
+}
+function closeModal(){ S.modal = null; S.dd = null; S.refresh = null; $("dlg").hidden = true; document.body.style.overflow = ""; render(); }
+function head(title, back){ return '<div class="mhead">' + (back === false ? '' : '<button class="back" type="button" data-act="plus">← Plus</button>') + '<h2 id="dTitle">' + esc(title) + '</h2></div>'; }
+var LOADING = '<div class="mbody"><p class="none">Lädt …</p></div>';
+function requirePlus(feature){
+  if (S.plus) return true;
+  showPlus("„" + feature + "“ ist Teil von Plus."); return false;
+}
+function copyFrom(id, btn){
+  var el = $(id), done = function(){ btn.textContent = "Kopiert"; };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(el.value || el.textContent).then(done, done); else done();
+}
+
+/* --- Plus --- */
+function showPlus(reason){
+  S.refresh = function(){ showPlus(); };
+  var tiles = [
+    ["svc","Meine Dienste","Nur Titel zeigen, die du wirklich sehen kannst."],
+    ["saver","Spar-Tipp","Welche Abos du für deine Merkliste brauchst."],
+    ["notes","Benachrichtigungen", unread() ? unread() + " neu" : "Neu bei einem Dienst, neue Folgen."],
+    ["tracker","Serien-Tracker","Neue Folgen sehen, Staffeln abhaken."],
+    ["share","Gemeinsame Listen","Mit Partner oder Freunden vergleichen."],
+    ["transfer","Übertragen","Merkliste auf ein anderes Gerät mitnehmen."]
+  ];
+  var up = '';
+  if (!S.plus){
+    up = '<div class="upsell"><h3>Plus freischalten</h3>' + (reason ? '<p class="reason">' + esc(reason) + '</p>' : '<p class="reason">Alles freischalten, was Zeit und Geld spart.</p>') +
+      '<div class="plans"><label class="plan"><input type="radio" name="plan" value="yearly" checked><b>' + PRICES.yearly + '</b><span>Jährlich, etwa 30 % günstiger</span></label>' +
+      '<label class="plan"><input type="radio" name="plan" value="monthly"><b>' + PRICES.monthly + '</b><span>Monatlich kündbar</span></label></div>' +
+      ((PAY.monthly || PAY.yearly) ?
+        '<label class="chk small"><input type="checkbox" id="agree"><span>Ich habe die <a href="#" data-act="legal" data-p="agb">AGB</a>, die <a href="#" data-act="legal" data-p="datenschutz">Datenschutzerklärung</a> und die <a href="#" data-act="legal" data-p="widerruf">Widerrufsbelehrung</a> gelesen. Ich möchte, dass Plus sofort beginnt, und weiß, dass mein Widerrufsrecht erlischt, sobald der Vertrag vollständig erfüllt ist.</span></label><p class="fine err" id="buyMsg"></p>' : '') +
+      '<button class="btn" type="button" data-act="buy">' + (PAY.monthly || PAY.yearly ? 'Jetzt zahlungspflichtig bestellen' : 'Plus testen (Demo)') + '</button>' +
+      '<p class="fine">' + esc(LEGAL.vat) + '</p>' +
+      ((PAY.monthly || PAY.yearly) ? '' : '<p class="fine">Die Bezahlung ist noch nicht angeschlossen. Plus wird hier nur zum Ausprobieren freigeschaltet.</p>') + '</div>';
+  } else {
+    up = '<p class="good">Du hast Plus.</p>';
+  }
+  show("plus", head("StreamHub Plus", false) + '<div class="mbody">' + up +
+    '<div class="tiles">' + tiles.map(function(t){ return '<button class="tile" type="button" data-act="open-' + t[0] + '"><b>' + t[1] + '</b><span>' + t[2] + '</span>' + (S.plus ? '' : '<i>PLUS</i>') + '</button>'; }).join("") + '</div>' +
+    '<p class="fine">Mit Plus außerdem: unbegrenzte Merkliste (kostenlos sind ' + FREE_LIMIT + ' Titel) und Direkt-Links zu den Titelseiten der Dienste.</p>' +
+    (S.plus ? '<p class="fine"><button class="mini" type="button" data-act="cancel-view">Verträge hier kündigen</button></p>' : '') + '</div>');
+}
+function activatePlus(){
+  S.plus = true; ls.set("sh2-plus", true); updateButtons(); render(); showPlus(); checkChanges();
+}
+
+/* --- Meine Dienste --- */
+function showServices(){
+  S.refresh = showServices;
+  if (S.modal !== "services") show("services", head("Meine Dienste") + LOADING);
+  var R = region();
+  Promise.all(["movie", "tv"].map(function(t){ return api("/watch/providers/" + t, { watch_region:R, language:"de-DE" }); })).then(function(res){
+    if (S.modal !== "services") return;
+    var map = {};
+    res.forEach(function(r){ (r.results || []).forEach(function(p){ if (!map[p.provider_id]) map[p.provider_id] = p; }); });
+    var list = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a, b){
+      var pa = (a.display_priorities || {})[R], pb = (b.display_priorities || {})[R];
+      return (pa == null ? 999 : pa) - (pb == null ? 999 : pb);
+    }).slice(0, 60);
+    var chips = list.map(function(p){
+      return '<button class="chip" type="button" data-act="svc" data-id="' + p.provider_id + '" data-name="' + esc(p.provider_name) + '" data-logo="' + esc(p.logo_path || "") + '" aria-pressed="' + !!S.services[p.provider_id] + '">' +
+        (p.logo_path ? '<img src="' + IMG + 'w45' + p.logo_path + '" alt="">' : '') + esc(p.provider_name) + '</button>';
+    }).join("");
+    var sel = Object.keys(S.services).map(function(id){
+      var s = S.services[id];
+      return '<div class="prow"><span>' + esc(s.name) + '</span><span><input type="number" min="0" step="0.01" inputmode="decimal" placeholder="€ / Monat" data-act="price" data-id="' + id + '" value="' + (s.price == null ? "" : s.price) + '" aria-label="Monatspreis ' + esc(s.name) + '"></span></div>';
+    }).join("");
+    show("services", head("Meine Dienste") + '<div class="mbody"><p class="none" style="margin-top:0">Wähle deine Abos in ' + esc(R) + '. Mit den Monatspreisen rechnet der Spar-Tipp aus, was du sparen kannst.</p>' +
+      '<label class="chk"><input type="checkbox" data-act="svc-only"' + (S.onlyMine ? " checked" : "") + '> Nur Titel meiner Dienste anzeigen</label>' +
+      '<div class="chips">' + chips + '</div>' +
+      (sel ? '<h4 class="dh">Meine Abos und Preise</h4><div class="prices">' + sel + '</div>' : '') + '</div>');
+  }).catch(function(e){ if (S.modal === "services") show("services", head("Meine Dienste") + '<div class="mbody"><p class="none">Fehler: ' + esc(e.message) + '</p></div>'); });
+}
+
+/* --- Spar-Tipp --- */
+function showSaver(){
+  S.refresh = showSaver;
+  var keys = Object.keys(S.saved);
+  if (!keys.length){ show("saver", head("Spar-Tipp") + '<div class="mbody"><p class="none">Merke dir zuerst ein paar Titel. Dann zeigt dir der Spar-Tipp, welche Abos du dafür brauchst.</p></div>'); return; }
+  if (S.modal !== "saver") show("saver", head("Spar-Tipp") + LOADING);
+  Promise.all(keys.map(function(k){ var s = S.saved[k]; return enrich(s, s.type); })).then(function(items){
+    if (S.modal !== "saver") return;
+    var names = {}, info = items.map(function(i){
+      var paid = {}; (i.prov.flatrate || []).forEach(function(p){ paid[p.id] = 1; names[p.id] = p.name; });
+      return { i:i, paid:paid, hasPaid:Object.keys(paid).length > 0, free:((i.prov.free || []).length + (i.prov.ads || []).length) > 0 };
+    });
+    var freeOnes = info.filter(function(x){ return x.free; });
+    var open = info.filter(function(x){ return !x.free && x.hasPaid; });
+    var none = info.filter(function(x){ return !x.free && !x.hasPaid; });
+    var chosen = [], guard = 0;
+    while (open.length && guard++ < 30){
+      var cnt = {};
+      open.forEach(function(x){ Object.keys(x.paid).forEach(function(id){ cnt[id] = (cnt[id] || 0) + 1; }); });
+      var best = null, bc = 0;
+      Object.keys(cnt).forEach(function(id){ var c = cnt[id] + (S.services[id] ? 0.5 : 0); if (c > bc){ bc = c; best = id; } });
+      chosen.push(best);
+      open = open.filter(function(x){ return !x.paid[best]; });
+    }
+    var covered = info.filter(function(x){ return x.hasPaid || x.free; }).length;
+    var per = chosen.map(function(id){
+      var t = info.filter(function(x){ return x.paid[id] && !x.free; }).map(function(x){ return esc(x.i.title); });
+      return '<div class="item"><b>' + esc(names[id]) + (S.services[id] ? ' <span class="good">hast du schon</span>' : '') + '</b><span class="meta">' + t.join(", ") + '</span></div>';
+    }).join("");
+    var cost = 0, costKnown = true;
+    var out = '<div class="result"><b class="big">' + covered + ' von ' + info.length + ' Titeln</b> kannst du ohne Leihen oder Kaufen sehen' +
+      (chosen.length ? ', mit diesen ' + chosen.length + ' Abos:' : '.') + '</div>' + per;
+    if (freeOnes.length) out += '<div class="item"><b>Kostenlos</b><span class="meta">' + freeOnes.map(function(x){ return esc(x.i.title); }).join(", ") + '</span></div>';
+    if (none.length) out += '<div class="item"><b>Nur zum Leihen oder Kaufen</b><span class="meta">' + none.map(function(x){ return esc(x.i.title); }).join(", ") + '</span></div>';
+    if (hasServices()){
+      var unused = Object.keys(S.services).filter(function(id){ return chosen.indexOf(id) === -1; });
+      var save = 0, unknown = 0;
+      unused.forEach(function(id){ var p = S.services[id].price; if (p == null || p === "") unknown++; else save += Number(p); });
+      var missing = chosen.filter(function(id){ return !S.services[id]; });
+      out += '<h4 class="dh">Deine Abos</h4>';
+      if (unused.length){
+        out += '<div class="result">Für diese Merkliste brauchst du nicht: <b>' + unused.map(function(id){ return esc(S.services[id].name); }).join(", ") + '</b>.' +
+          (save > 0 ? ' Pausieren spart bis zu <span class="good">' + save.toFixed(2).replace(".", ",") + ' € im Monat</span>.' : '') +
+          (unknown ? ' Trag unter „Meine Dienste“ die Preise ein, dann rechnet die App den Betrag aus.' : '') + '</div>';
+      } else out += '<div class="result">Alle deine Abos werden für diese Merkliste gebraucht.</div>';
+      if (missing.length) out += '<div class="result">Dir fehlt noch: <b>' + missing.map(function(id){ return esc(names[id]); }).join(", ") + '</b>.</div>';
+    } else {
+      out += '<p class="fine">Tipp: Trag unter „Meine Dienste“ deine Abos und Preise ein, dann zeigt dir der Spar-Tipp auch, was du pausieren kannst.</p>';
+    }
+    show("saver", head("Spar-Tipp") + '<div class="mbody">' + out + '</div>');
+  });
+}
+
+/* --- Benachrichtigungen --- */
+function addNote(text){
+  S.notes.unshift({ t:Date.now(), text:text, read:false });
+  S.notes = S.notes.slice(0, 100); ls.set("sh2-notes", S.notes);
+  try { if (window.Notification && Notification.permission === "granted") new Notification("StreamHub", { body:text }); } catch(e){}
+}
+function checkChanges(){
+  if (!S.plus) return Promise.resolve();
+  var keys = Object.keys(S.saved).slice(0, 40), R = region();
+  return Promise.all(keys.map(function(k){
+    var s = S.saved[k];
+    return enrich(s, s.type).then(function(i){
+      var cur = avail(i).map(function(p){ return p.name; }).sort(), sk = k + R, prev = S.snap[sk];
+      var tvp = s.type === "tv" ? api("/tv/" + s.id, { language:"de-DE" }).catch(function(){ return null; }) : Promise.resolve(null);
+      return tvp.then(function(d){
+        var ep = d && d.last_episode_to_air ? d.last_episode_to_air.season_number + "x" + d.last_episode_to_air.episode_number : null;
+        if (prev){
+          cur.filter(function(n){ return prev.p.indexOf(n) === -1; }).forEach(function(n){ addNote("„" + i.title + "“ ist jetzt bei " + n + " verfügbar."); });
+          prev.p.filter(function(n){ return cur.indexOf(n) === -1; }).forEach(function(n){ addNote("„" + i.title + "“ ist nicht mehr bei " + n + " verfügbar."); });
+          if (ep && prev.e && prev.e !== ep){ var pp = ep.split("x"); addNote("„" + i.title + "“: neue Folge S" + pp[0] + "E" + pp[1] + "."); }
+        }
+        S.snap[sk] = { p:cur, e:ep };
+      });
+    }).catch(function(){});
+  })).then(function(){ ls.set("sh2-snap", S.snap); updateButtons(); });
+}
+function showNotes(){
+  S.refresh = showNotes;
+  var canAsk = window.Notification && Notification.permission === "default";
+  var list = S.notes.map(function(n){
+    return '<div class="nitem' + (n.read ? '' : ' new') + '">' + esc(n.text) + '<small>' + new Date(n.t).toLocaleDateString("de-DE") + '</small></div>';
+  }).join("") || '<p class="none">Noch nichts Neues. Die App prüft beim Öffnen, ob sich bei deinen gemerkten Titeln etwas getan hat.</p>';
+  show("notes", head("Benachrichtigungen") + '<div class="mbody">' + list +
+    '<p class="fine">Geprüft wird jedes Mal, wenn du StreamHub öffnest. Nachrichten im Hintergrund, auch bei geschlossener App, brauchen einen Server.</p>' +
+    '<div class="acts">' + (canAsk ? '<button class="mini" type="button" data-act="notif-perm">Browser-Hinweise erlauben</button>' : '') +
+    (S.notes.length ? '<button class="mini" type="button" data-act="notes-clear">Liste leeren</button>' : '') + '</div></div>');
+  var changed = false; S.notes.forEach(function(n){ if (!n.read){ n.read = true; changed = true; } });
+  if (changed){ ls.set("sh2-notes", S.notes); updateButtons(); }
+}
+
+/* --- Serien-Tracker --- */
+function fmtDate(s){ try { return new Date(s).toLocaleDateString("de-DE"); } catch(e){ return s; } }
+function nextEp(d){
+  if (d.next_episode_to_air) return 'Nächste Folge: S' + d.next_episode_to_air.season_number + 'E' + d.next_episode_to_air.episode_number + (d.next_episode_to_air.air_date ? ' am ' + fmtDate(d.next_episode_to_air.air_date) : '');
+  return d.status === "Ended" || d.status === "Canceled" ? "Serie ist beendet." : "Kein Termin für die nächste Folge bekannt.";
+}
+function seasonChips(id, d){
+  var w = S.watched[id] || {};
+  return (d.seasons || []).filter(function(s){ return s.season_number > 0; }).map(function(s){
+    return '<button class="sbtn" type="button" data-act="season" data-id="' + id + '" data-s="' + s.season_number + '" aria-pressed="' + !!w[s.season_number] + '">S' + s.season_number + '</button>';
+  }).join(" ");
+}
+function showTracker(){
+  S.refresh = showTracker;
+  var tv = Object.keys(S.saved).filter(function(k){ return S.saved[k].type === "tv"; });
+  if (!tv.length){ show("tracker", head("Serien-Tracker") + '<div class="mbody"><p class="none">Merke dir Serien, dann siehst du hier neue Folgen und kannst Staffeln abhaken.</p></div>'); return; }
+  if (S.modal !== "tracker") show("tracker", head("Serien-Tracker") + LOADING);
+  Promise.all(tv.map(function(k){ return api("/tv/" + S.saved[k].id, { language:"de-DE" }).catch(function(){ return null; }); })).then(function(ds){
+    if (S.modal !== "tracker") return;
+    var out = tv.map(function(k, n){
+      var d = ds[n], s = S.saved[k]; if (!d) return "";
+      var seasons = (d.seasons || []).filter(function(x){ return x.season_number > 0; }), w = S.watched[s.id] || {};
+      var done = seasons.filter(function(x){ return w[x.season_number]; }).length;
+      return '<div class="item"><button class="go" type="button" data-act="detail" data-k="' + k + '">' + esc(s.title) + '</button>' +
+        '<span class="meta">' + done + ' von ' + seasons.length + ' Staffeln gesehen · ' + esc(nextEp(d)) + '</span><div class="chips" style="margin-top:8px">' + seasonChips(s.id, d) + '</div></div>';
+    }).join("");
+    show("tracker", head("Serien-Tracker") + '<div class="mbody">' + out + '</div>');
+  });
+}
+
+/* --- Gemeinsame Listen --- */
+function myCode(){ return Object.keys(S.saved).map(function(k){ return (S.saved[k].type === "tv" ? "t" : "m") + S.saved[k].id; }).join(","); }
+function parseList(str){
+  var s = String(str || ""), m = s.match(/liste=([^&\s]+)/); if (m) s = decodeURIComponent(m[1]);
+  return s.split(/[,\s]+/).filter(function(t){ return /^[mt]\d+$/.test(t); });
+}
+function showShare(){
+  S.refresh = null;
+  var base = location.href.split("#")[0], code = myCode(), link = base + "#liste=" + encodeURIComponent(code);
+  show("share", head("Gemeinsame Listen") + '<div class="mbody">' +
+    '<h4 class="dh" style="margin-top:0">Meine Liste teilen</h4>' +
+    (code ? '<input class="field" id="shLink" readonly value="' + esc(link) + '"><div class="acts" style="margin-top:0"><button class="mini" type="button" data-act="copy" data-from="shLink">Link kopieren</button>' +
+      '<button class="mini" type="button" data-act="copy-code">Code kopieren</button><input type="hidden" id="shCode" value="' + esc(code) + '"></div>' :
+      '<p class="none">Deine Merkliste ist noch leer.</p>') +
+    '<p class="fine">Der Link funktioniert, wenn die Seite online steht. Sonst schick den Code.</p>' +
+    '<h4 class="dh">Liste von jemand anderem vergleichen</h4>' +
+    '<input class="field" id="cmpIn" placeholder="Link oder Code einfügen"><button class="btn" type="button" data-act="compare">Vergleichen</button></div>');
+}
+function showCompare(str){
+  S.refresh = null;
+  var toks = parseList(str).slice(0, 40);
+  if (!toks.length){ show("compare", head("Gemeinsame Liste") + '<div class="mbody"><p class="none">Dieser Link oder Code enthält keine Titel.</p></div>'); return; }
+  show("compare", head("Gemeinsame Liste") + LOADING);
+  Promise.all(toks.map(function(t){
+    var type = t[0] === "m" ? "movie" : "tv", id = t.slice(1);
+    return api("/" + type + "/" + id, { language:"de-DE" }).then(function(raw){ return enrich(raw, type); }).catch(function(){ return null; });
+  })).then(function(items){
+    if (S.modal !== "compare") return;
+    items = items.filter(Boolean);
+    var both = items.filter(function(i){ return S.saved[i.type + i.id]; }), other = items.filter(function(i){ return !S.saved[i.type + i.id]; });
+    function row(i, withBtn){
+      var names = (i.prov.flatrate || []).concat(i.prov.free || [], i.prov.ads || []).map(function(p){ return esc(p.name); }).join(", ");
+      return '<div class="crow">' + (i.poster ? '<img class="cthumb" src="' + IMG + 'w92' + i.poster + '" alt="">' : '<div class="cthumb"></div>') +
+        '<div><button class="go" type="button" data-act="detail" data-k="' + i.type + i.id + '" style="border:0;background:none;color:var(--fg);font-weight:700;padding:0;cursor:pointer;text-align:left">' + esc(i.title) + '</button>' +
+        '<div class="meta">' + esc(i.year) + ' · ' + (names || 'Kein Abo-Anbieter') + '</div></div>' +
+        (withBtn ? '<button class="mini" type="button" data-act="addsaved" data-k="' + i.type + i.id + '">Merken</button>' : '') + '</div>';
+    }
+    show("compare", head("Gemeinsame Liste") + '<div class="mbody">' +
+      '<h4 class="dh" style="margin-top:0">Auf beiden Listen (' + both.length + ')</h4>' + (both.map(function(i){ return row(i, false); }).join("") || '<p class="none">Keine Überschneidung.</p>') +
+      '<h4 class="dh">Nur auf der anderen Liste (' + other.length + ')</h4>' + (other.map(function(i){ return row(i, true); }).join("") || '<p class="none">Nichts weiter.</p>') + '</div>');
+  });
+}
+
+/* --- Übertragen --- */
+function showTransfer(){
+  S.refresh = null;
+  var data = { v:1, saved:S.saved, services:S.services, watched:S.watched }, code = "";
+  try { code = btoa(unescape(encodeURIComponent(JSON.stringify(data)))); } catch(e){}
+  show("transfer", head("Übertragen") + '<div class="mbody">' +
+    '<h4 class="dh" style="margin-top:0">Auf diesem Gerät kopieren</h4>' +
+    '<textarea class="field" id="trOut" readonly rows="3">' + esc(code) + '</textarea>' +
+    '<button class="mini" type="button" data-act="copy" data-from="trOut">Code kopieren</button>' +
+    '<h4 class="dh">Auf einem anderen Gerät einfügen</h4>' +
+    '<textarea class="field" id="trIn" rows="3" placeholder="Code hier einfügen"></textarea>' +
+    '<button class="btn" type="button" data-act="import">Importieren</button><p class="fine" id="trMsg"></p>' +
+    '<p class="fine">Ein automatischer Abgleich zwischen Geräten braucht ein Konto und einen Server. Bis dahin geht es per Code.</p></div>');
+}
+function doImport(){
+  var msg = $("trMsg");
+  try {
+    var d = JSON.parse(decodeURIComponent(escape(atob($("trIn").value.trim()))));
+    if (!d || d.v !== 1) throw new Error();
+    var n = 0;
+    Object.keys(d.saved || {}).forEach(function(k){ if (!S.saved[k]){ S.saved[k] = d.saved[k]; n++; } });
+    Object.keys(d.services || {}).forEach(function(k){ if (!S.services[k]) S.services[k] = d.services[k]; });
+    Object.keys(d.watched || {}).forEach(function(k){ S.watched[k] = Object.assign({}, d.watched[k], S.watched[k] || {}); });
+    persist(); ls.set("sh2-services", S.services); ls.set("sh2-watched", S.watched); updateButtons();
+    msg.textContent = "Fertig: " + n + " neue Titel übernommen.";
+  } catch(e){ msg.textContent = "Der Code ist ungültig."; }
+}
+
+/* --- Detailansicht --- */
+function detailHTML(i, d){
+  d = d || {};
+  var key = i.type + i.id;
+  var back = d.backdrop_path ? IMG + "w780" + d.backdrop_path : (i.poster ? IMG + "w500" + i.poster : "");
+  var facts = [i.year, i.type === "tv" ? "Serie" : "Film"];
+  if (d.runtime){ var h = Math.floor(d.runtime / 60), m = d.runtime % 60; facts.push((h ? h + " Std. " : "") + m + " Min."); }
+  if (d.number_of_seasons) facts.push(d.number_of_seasons + (d.number_of_seasons === 1 ? " Staffel" : " Staffeln"));
+  if (d.genres && d.genres.length) facts.push(d.genres.map(function(g){ return g.name; }).join(", "));
+  var rating = d.vote_count ? '<span class="rate">★ ' + d.vote_average.toFixed(1) + ' / 10</span>' : "";
+  var vids = (d.videos && d.videos.results) || [];
+  var de = vids.filter(function(v){ return v.site === "YouTube" && v.type === "Trailer" && v.iso_639_1 === "de"; })[0];
+  var tUrl = de ? "https://www.youtube.com/watch?v=" + de.key : "https://www.youtube.com/results?search_query=" + encodeURIComponent(i.title + " " + i.year + " Trailer Deutsch");
+  var cast = ((d.credits && d.credits.cast) || []).slice(0, 8).map(function(c){ return esc(c.name); }).join(", ");
+  var crew = (d.credits && d.credits.crew) || [];
+  var dir = i.type === "tv" ? [] : crew.filter(function(c){ return c.job === "Director"; }).map(function(c){ return esc(c.name); });
+  var creators = (d.created_by || []).map(function(c){ return esc(c.name); });
+  var on = !!S.saved[key];
+  var deepBtn = deepOf(i) ? '<span class="good" style="text-transform:none;letter-spacing:0">Direkt-Links aktiv</span>'
+    : '<button class="mini" type="button" data-act="deep" data-k="' + key + '">Direkt-Links laden' + (S.plus ? '' : ' (Plus)') + '</button>';
+  var tracker = "";
+  if (i.type === "tv"){
+    tracker = '<h4 class="dh">Serien-Tracker' + (S.plus ? '' : ' <button class="mini" type="button" data-act="feature" data-f="Serien-Tracker">Plus</button>') + '</h4>';
+    if (S.plus && d.seasons) tracker += '<div class="cast">' + esc(nextEp(d)) + '</div><div class="chips" style="margin-top:8px">' + seasonChips(i.id, d) + '</div>';
+    else if (!S.plus) tracker += '<div class="cast">Neue Folgen sehen und Staffeln abhaken.</div>';
+  }
+  return '<div class="hero"' + (back ? ' style="background-image:url(&quot;' + back + '&quot;)"' : '') + '></div>' +
+    '<div class="dbody"><div class="dhead">' +
+      (i.poster ? '<img class="dposter" src="' + IMG + 'w185' + i.poster + '" alt="">' : '') +
+      '<div><h2 id="dTitle">' + esc(i.title) + '</h2><div class="meta">' + esc(facts.filter(Boolean).join(" · ")) + '</div>' + rating + '</div></div>' +
+    (d.tagline ? '<p class="tagline">' + esc(d.tagline) + '</p>' : '') +
+    '<p class="dtext">' + esc(d.overview || i.overview || "Keine Beschreibung vorhanden.") + '</p>' +
+    '<div class="acts"><a class="trailer" target="_blank" rel="noopener noreferrer" href="' + esc(tUrl) + '"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 0l9 5-9 5z"/></svg>Trailer' + (de ? "" : " suchen") + '</a>' +
+      '<button class="dsave" type="button" data-act="dsave" data-k="' + key + '" aria-pressed="' + on + '">' + (on ? "Gemerkt" : "Merken") + '</button></div>' +
+    '<h4 class="dh">Läuft bei · ' + esc(region()) + ' ' + deepBtn + '</h4>' + provRows(i) + tracker +
+    (dir.length ? '<h4 class="dh">Regie</h4><div class="cast"><b>' + dir.join(", ") + '</b></div>' : '') +
+    (creators.length ? '<h4 class="dh">Idee</h4><div class="cast"><b>' + creators.join(", ") + '</b></div>' : '') +
+    (cast ? '<h4 class="dh">Besetzung</h4><div class="cast">' + cast + '</div>' : '') + '</div>';
+}
+function openDetail(key){
+  var it = findItem(key); if (!it) return;
+  var name = "detail:" + key;
+  S.dd = null;
+  S.refresh = function(){ var cur = findItem(key); if (cur && S.modal === name) show(name, detailHTML(cur, S.dd)); };
+  show(name, detailHTML(it, null));
+  api("/" + it.type + "/" + it.id, { language:"de-DE", append_to_response:"credits,videos", include_video_language:"de,en" }).then(function(d){
+    if (S.modal !== name) return;
+    S.dd = d; var top = $("dBody").scrollTop; S.refresh(); $("dBody").scrollTop = top;
+  }).catch(function(){});
+}
+
+/* ===== Rechtliches ===== */
+function L(key, ph){ return esc(LEGAL[key] || "[" + ph + " eintragen]"); }
+var LEGAL_TITLES = { impressum:"Impressum", datenschutz:"Datenschutzerklärung", agb:"Allgemeine Geschäftsbedingungen", widerruf:"Widerruf und Kündigung", quellen:"Quellen und Lizenzen" };
+function who(){ return L("name", "Name") + ", " + L("street", "Straße und Hausnummer") + ", " + L("city", "PLZ und Ort"); }
+var HINT = '<p class="hint">Vorlage: Bitte prüfe diesen Text vor dem Start, am besten mit einer Rechtsberatung. Stellen in [eckigen Klammern] musst du ausfüllen (oben in der Datei bei LEGAL).</p>';
+function legalHTML(p){
+  var st = '<p class="stand">Stand: ' + esc(LEGAL.stand) + '</p>';
+  if (p === "impressum") return HINT +
+    '<h4>Angaben gemäß § 5 DDG</h4><p>' + L("name", "Vor- und Nachname bzw. Firma") + '<br>' + L("street", "Straße und Hausnummer") + '<br>' + L("city", "PLZ und Ort") + '</p>' +
+    '<h4>Kontakt</h4><p>E-Mail: ' + L("email", "E-Mail-Adresse") + '<br>Telefon: ' + L("phone", "Telefonnummer") + '</p>' +
+    '<h4>Umsatzsteuer-ID</h4><p>Umsatzsteuer-Identifikationsnummer nach § 27a UStG: ' + L("ustid", "USt-IdNr., falls vorhanden, sonst Absatz streichen") + '</p>' +
+    '<h4>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h4><p>' + who() + '</p>' +
+    '<h4>Verbraucherstreitbeilegung</h4><p>Wir sind nicht bereit und nicht verpflichtet, an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>' +
+    '<h4>Haftung für Links</h4><p>Diese Seite enthält Links zu externen Seiten (z. B. Streamingdienste, YouTube). Auf deren Inhalte haben wir keinen Einfluss. Für diese Inhalte sind die jeweiligen Anbieter verantwortlich.</p>' + st;
+  if (p === "datenschutz") return HINT +
+    '<h4>1. Verantwortlicher</h4><p>' + who() + ', E-Mail: ' + L("email", "E-Mail-Adresse") + '</p>' +
+    '<h4>2. Hosting und Server-Logfiles</h4><p>Diese Seite wird bei ' + L("hosting", "Name und Sitz des Hosting-Anbieters") + ' gehostet. Beim Aufruf verarbeitet der Anbieter technisch notwendige Daten wie IP-Adresse, Datum und Uhrzeit, aufgerufene Datei und Browser-Angaben. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (sicherer und stabiler Betrieb). Mit dem Anbieter besteht ein Vertrag zur Auftragsverarbeitung.</p>' +
+    '<h4>3. Suche und Titeldaten (TMDB)</h4><p>Wenn du suchst oder Titel ansiehst, ruft dein Browser Daten von The Movie Database (TMDB) ab und lädt Plakate und Logos von deren Servern. Dabei wird deine IP-Adresse an TMDB übermittelt. Die Angaben zu Streamingdiensten stammen von JustWatch und werden über TMDB bereitgestellt. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, weil du die Funktion nutzt. TMDB sitzt außerhalb der EU, daher kann eine Übermittlung in ein Drittland stattfinden. [Bitte Garantien prüfen und ergänzen.]</p>' +
+    '<h4>4. Direkt-Links (Plus)</h4><p>Nur wenn du in der Detailansicht „Direkt-Links laden“ wählst, fragt dein Browser die Streaming Availability API von Movie of the Night ab. Dabei werden deine IP-Adresse und die Kennung des Titels übermittelt. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.</p>' +
+    '<h4>5. Externe Links</h4><p>Trailer-, Dienst- und Suchlinks (z. B. YouTube, Netflix, Google) öffnen erst nach deinem Klick in einem neuen Tab. Ab dann gelten die Datenschutzbestimmungen des jeweiligen Anbieters. Wir binden keine Videos oder Skripte dieser Anbieter in die Seite ein. Schriftarten werden vom Gerät geladen, nicht von Google.</p>' +
+    '<h4>6. Lokale Speicherung im Browser</h4><p>StreamHub speichert deine Einstellungen und Eingaben (Merkliste, gewählte Dienste und Preise, Tracker-Fortschritt, Benachrichtigungen, Plus-Status) im lokalen Speicher deines Browsers. Diese Daten bleiben auf deinem Gerät, sofern du sie nicht selbst teilst, und werden nicht für Tracking oder Werbung genutzt. Sie sind für die von dir gewählten Funktionen erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG). Du kannst sie jederzeit in den Browsereinstellungen löschen. Es werden keine Tracking-Cookies gesetzt.</p>' +
+    '<h4>7. Listen teilen</h4><p>Beim Teilen werden die Kennungen deiner gemerkten Titel in einem Link oder Code gespeichert. Wer den Link oder Code hat, sieht diese Titel.</p>' +
+    '<h4>8. Bezahlung von Plus</h4><p>Sobald die Bezahlung aktiv ist, wickelt ein Zahlungsdienstleister sie ab: [Name und Sitz eintragen, z. B. Stripe Payments Europe, Ltd., Irland]. Er verarbeitet dafür Name, E-Mail-Adresse sowie Zahlungs- und Rechnungsdaten. Wir erhalten die Bestätigung der Zahlung. Rechtsgrundlagen sind Art. 6 Abs. 1 lit. b und c DSGVO. Rechnungs- und Buchungsdaten bewahren wir nach den gesetzlichen Fristen auf.</p>' +
+    '<h4>9. Konten und Benachrichtigungen</h4><p>[Dieser Abschnitt wird ergänzt, sobald Konten, E-Mail-Benachrichtigungen oder Synchronisierung eingeführt werden.]</p>' +
+    '<h4>10. Deine Rechte</h4><p>Du hast das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch (Art. 21 DSGVO). Eine erteilte Einwilligung kannst du jederzeit widerrufen. Schreib dafür an ' + L("email", "E-Mail-Adresse") + '.</p>' +
+    '<h4>11. Beschwerderecht</h4><p>Du kannst dich bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel bei der zuständigen Behörde: ' + L("authority", "zuständige Landesdatenschutzbehörde") + '.</p>' + st;
+  if (p === "agb") return HINT +
+    '<h4>§ 1 Geltungsbereich</h4><p>Diese Bedingungen gelten für die Nutzung von StreamHub Plus („Plus“) durch Verbraucher. Anbieter ist ' + who() + '.</p>' +
+    '<h4>§ 2 Leistung</h4><p>Die Grundfunktionen von StreamHub (Suche, Anbieteranzeige, Trailer, Details, Merkliste bis ' + FREE_LIMIT + ' Titel) sind kostenlos. Plus erweitert diese um die in der App beschriebenen Funktionen, zum Beispiel Meine Dienste, Spar-Tipp, Benachrichtigungen, Serien-Tracker, gemeinsame Listen, unbegrenzte Merkliste und Direkt-Links. Der genaue Umfang ergibt sich aus der Beschreibung zum Zeitpunkt der Bestellung.</p>' +
+    '<h4>§ 3 Vertragsschluss</h4><p>Der Vertrag kommt zustande, wenn du die Bestellung über den Button „Jetzt zahlungspflichtig bestellen“ abschließt und wir die Bestellung bestätigen oder die Leistung freischalten.</p>' +
+    '<h4>§ 4 Preise und Zahlung</h4><p>Plus kostet ' + PRICES.monthly + ' pro Monat oder ' + PRICES.yearly + ' pro Jahr. ' + esc(LEGAL.vat) + ' Die Zahlung erfolgt im Voraus über den angebotenen Zahlungsdienst.</p>' +
+    '<h4>§ 5 Laufzeit und Kündigung</h4><p>Das Monatsabo läuft einen Monat und verlängert sich jeweils um einen Monat. Das Jahresabo läuft zwölf Monate und verlängert sich danach auf unbestimmte Zeit. Es ist dann jeweils mit einer Frist von einem Monat zum Ende des Abrechnungszeitraums kündbar. Das Monatsabo kannst du jederzeit zum Ende des laufenden Monats kündigen. Die Kündigung ist über den Button „Verträge hier kündigen“ auf unserer Webseite möglich. Das Recht zur Kündigung aus wichtigem Grund bleibt unberührt.</p>' +
+    '<h4>§ 6 Widerruf</h4><p>Als Verbraucher hast du ein Widerrufsrecht. Die Einzelheiten stehen in der Widerrufsbelehrung.</p>' +
+    '<h4>§ 7 Datenquellen und Verfügbarkeit</h4><p>Angaben zur Verfügbarkeit bei Streamingdiensten stammen von Drittanbietern und können sich jederzeit ändern. Wir übernehmen dafür keine Gewähr. Wir sind nicht mit den genannten Streamingdiensten verbunden.</p>' +
+    '<h4>§ 8 Änderungen der Leistung</h4><p>Wir dürfen Plus weiterentwickeln und Funktionen ändern, wenn das für dich zumutbar ist und der Kern der Leistung erhalten bleibt. Bei wesentlichen Einschränkungen kannst du außerordentlich kündigen.</p>' +
+    '<h4>§ 9 Haftung</h4><p>Wir haften unbeschränkt bei Vorsatz und grober Fahrlässigkeit, bei Verletzung von Leben, Körper und Gesundheit und nach dem Produkthaftungsgesetz. Bei leichter Fahrlässigkeit haften wir nur bei Verletzung wesentlicher Vertragspflichten und beschränkt auf den vorhersehbaren, vertragstypischen Schaden.</p>' +
+    '<h4>§ 10 Schlussbestimmungen</h4><p>Es gilt deutsches Recht. Zwingende Verbraucherschutzvorschriften des Staates, in dem du lebst, bleiben unberührt. Sollten einzelne Bestimmungen unwirksam sein, bleibt der Rest wirksam.</p>' + st;
+  if (p === "widerruf") return HINT +
+    '<h4>Widerrufsbelehrung</h4><p><b>Widerrufsrecht.</b> Du hast das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen. Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag des Vertragsabschlusses.</p>' +
+    '<p>Um dein Widerrufsrecht auszuüben, musst du uns (' + who() + ', E-Mail: ' + L("email", "E-Mail-Adresse") + ', Telefon: ' + L("phone", "Telefonnummer") + ') mittels einer eindeutigen Erklärung (z. B. Brief oder E-Mail) über deinen Entschluss, diesen Vertrag zu widerrufen, informieren. Du kannst dafür das unten stehende Muster-Widerrufsformular verwenden, das jedoch nicht vorgeschrieben ist. Zur Wahrung der Widerrufsfrist reicht es aus, dass du die Mitteilung über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist absendest.</p>' +
+    '<p><b>Folgen des Widerrufs.</b> Wenn du diesen Vertrag widerrufst, haben wir dir alle Zahlungen, die wir von dir erhalten haben, unverzüglich und spätestens binnen vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über deinen Widerruf bei uns eingegangen ist. Für diese Rückzahlung verwenden wir dasselbe Zahlungsmittel, das du bei der ursprünglichen Transaktion eingesetzt hast; dir werden wegen dieser Rückzahlung keine Entgelte berechnet.</p>' +
+    '<p>Hast du verlangt, dass die Dienstleistung während der Widerrufsfrist beginnen soll, so hast du uns einen angemessenen Betrag zu zahlen, der dem Anteil der bis zu dem Zeitpunkt, zu dem du uns von der Ausübung des Widerrufsrechts unterrichtest, bereits erbrachten Dienstleistungen im Vergleich zum Gesamtumfang der im Vertrag vorgesehenen Dienstleistungen entspricht.</p>' +
+    '<p><b>Vorzeitiges Erlöschen.</b> Dein Widerrufsrecht erlischt bei einem Vertrag zur Erbringung von Dienstleistungen, wenn wir die Dienstleistung vollständig erbracht haben und mit der Ausführung erst begonnen haben, nachdem du dazu ausdrücklich zugestimmt hast und gleichzeitig deine Kenntnis davon bestätigt hast, dass du dein Widerrufsrecht bei vollständiger Vertragserfüllung durch uns verlierst.</p>' +
+    '<h4>Muster-Widerrufsformular</h4><p>(Wenn du den Vertrag widerrufen willst, fülle dieses Formular aus und sende es zurück.)<br>An ' + who() + ', E-Mail: ' + L("email", "E-Mail-Adresse") + ':<br>Hiermit widerrufe ich den von mir abgeschlossenen Vertrag über die Erbringung der folgenden Dienstleistung: StreamHub Plus.<br>Bestellt am: ______<br>Name des Verbrauchers: ______<br>Anschrift des Verbrauchers: ______<br>Unterschrift (nur bei Mitteilung auf Papier): ______<br>Datum: ______</p>' +
+    '<h4>Kündigung</h4><p>Du kannst deinen Plus-Vertrag jederzeit über den Button „Verträge hier kündigen“ beenden, den du im unteren Bereich jeder Seite findest.</p>' +
+    '<p><button class="btn" type="button" data-act="cancel-view">Verträge hier kündigen</button></p>' + st;
+  if (p === "quellen") return '<h4>Datenquellen</h4>' +
+    '<p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>' +
+    '<p>Titel, Plakate, Beschreibungen, Besetzung und Trailer-Angaben: The Movie Database (TMDB).</p>' +
+    '<p>Verfügbarkeit bei Streamingdiensten: JustWatch, bereitgestellt über TMDB.</p>' +
+    '<p>Direkt-Links zu Titelseiten der Streamingdienste: Streaming Availability API von Movie of the Night.</p>' +
+    '<p>Alle genannten Marken und Namen gehören ihren jeweiligen Inhabern. StreamHub steht in keiner Verbindung zu den genannten Diensten.</p>';
+  return "";
+}
+function showLegal(p){
+  S.refresh = null;
+  show("legal:" + p, head(LEGAL_TITLES[p], false) + '<div class="mbody legal">' + legalHTML(p) + '</div>');
+}
+function showCancel(done){
+  S.refresh = null;
+  var body;
+  if (done){
+    var now = new Date();
+    body = '<p class="good">Kündigung vorgemerkt.</p><p class="none">Deine Kündigung wurde am ' + now.toLocaleDateString("de-DE") + ' um ' + now.toLocaleTimeString("de-DE", { hour:"2-digit", minute:"2-digit" }) + ' Uhr entgegengenommen. Plus endet zum Ende des bezahlten Zeitraums.' + (PAY.portal ? '' : ' (Demo: Es bestand kein echter Vertrag.)') + '</p>';
+  } else if (!S.plus && !PAY.portal){
+    body = '<p class="none">Du hast aktuell kein aktives Plus.</p>';
+  } else {
+    body = '<p class="none">Hier kannst du deinen Plus-Vertrag kündigen. Dafür brauchst du kein Login.</p><button class="btn" type="button" data-act="cancel-now">Jetzt kündigen</button>';
+  }
+  show("cancel", head("Verträge hier kündigen", false) + '<div class="mbody">' + body + '</div>');
+}
+
+/* ===== Ereignisse ===== */
+$("results").addEventListener("click", function(e){
+  var b = e.target.closest(".save");
+  if (b){
+    var k = b.dataset.k;
+    if (toggleSave(k)){
+      if (S.savedOnly) S.items = S.items.filter(function(i){ return S.saved[i.type + i.id]; });
+      render();
+    }
+    return;
+  }
+  var c = e.target.closest(".card");
+  if (c && !e.target.closest("a")) openDetail(c.dataset.k);
+});
+$("dClose").addEventListener("click", closeModal);
+document.addEventListener("keydown", function(e){ if (e.key === "Escape" && S.modal) closeModal(); });
+function rerender(){ if (S.refresh) { var top = $("dBody").scrollTop; S.refresh(); $("dBody").scrollTop = top; } }
+
+$("dlg").addEventListener("click", function(e){
+  if (e.target === this){ closeModal(); return; }
+  var el = e.target.closest("[data-act]"); if (!el) return;
+  if (el.tagName === "A") e.preventDefault();
+  var act = el.dataset.act, k = el.dataset.k, id = el.dataset.id;
+  switch (act){
+    case "plus": showPlus(); break;
+    case "buy":
+      var plan = (document.querySelector('input[name="plan"]:checked') || {}).value || "yearly";
+      if (PAY.monthly || PAY.yearly){
+        var ag = $("agree");
+        if (ag && !ag.checked){ $("buyMsg").textContent = "Bitte bestätige die Bedingungen, um fortzufahren."; break; }
+        var u = PAY[plan] || PAY.yearly || PAY.monthly; window.open(u, "_blank", "noopener");
+      } else activatePlus();
+      break;
+    case "legal": showLegal(el.dataset.p); break;
+    case "cancel-view": showCancel(false); break;
+    case "cancel-now":
+      if (PAY.portal){ window.open(PAY.portal, "_blank", "noopener"); }
+      else { S.plus = false; ls.set("sh2-plus", false); updateButtons(); showCancel(true); }
+      break;
+    case "open-svc": if (requirePlus("Meine Dienste")) showServices(); break;
+    case "open-saver": if (requirePlus("Spar-Tipp")) showSaver(); break;
+    case "open-notes": if (requirePlus("Benachrichtigungen")) showNotes(); break;
+    case "open-tracker": if (requirePlus("Serien-Tracker")) showTracker(); break;
+    case "open-share": if (requirePlus("Gemeinsame Listen")) showShare(); break;
+    case "open-transfer": if (requirePlus("Übertragen")) showTransfer(); break;
+    case "feature": requirePlus(el.dataset.f); break;
+    case "svc":
+      if (S.services[id]) delete S.services[id]; else S.services[id] = { name:el.dataset.name, logo:el.dataset.logo, price:null };
+      ls.set("sh2-services", S.services); showServices(); break;
+    case "svc-only": S.onlyMine = el.checked; ls.set("sh2-onlymine", S.onlyMine); break;
+    case "season":
+      var s = el.dataset.s; S.watched[id] = S.watched[id] || {};
+      if (S.watched[id][s]) delete S.watched[id][s]; else S.watched[id][s] = true;
+      ls.set("sh2-watched", S.watched); rerender(); break;
+    case "detail": openDetail(k); break;
+    case "dsave": if (toggleSave(k)){ rerender(); render(); } break;
+    case "deep":
+      if (!requirePlus("Direkt-Links")) break;
+      var it = findItem(k); if (!it) break;
+      el.textContent = "Lädt …"; el.disabled = true;
+      getDeep(it).then(function(){ rerender(); }).catch(function(err){
+        el.disabled = false; el.textContent = "Nicht möglich: " + (err.message === "Failed to fetch" ? "Anfrage blockiert" : err.message);
+      });
+      break;
+    case "notif-perm": try { Notification.requestPermission().then(showNotes); } catch(err){} break;
+    case "notes-clear": S.notes = []; ls.set("sh2-notes", S.notes); updateButtons(); showNotes(); break;
+    case "copy": copyFrom(el.dataset.from, el); break;
+    case "copy-code": copyFrom("shCode", el); break;
+    case "compare": showCompare($("cmpIn").value); break;
+    case "addsaved": if (toggleSave(k)){ el.textContent = "Gemerkt"; el.disabled = true; } break;
+    case "import": doImport(); break;
+  }
+});
+$("dlg").addEventListener("change", function(e){
+  var el = e.target.closest('[data-act="price"]'); if (!el) return;
+  var s = S.services[el.dataset.id]; if (!s) return;
+  s.price = el.value === "" ? null : Number(el.value); ls.set("sh2-services", S.services);
+});
+
+var timer;
+$("q").addEventListener("input", function(){
+  clearTimeout(timer); var v = this.value.trim();
+  timer = setTimeout(function(){
+    S.q = v; S.plats = {};
+    if (S.savedOnly){ S.savedOnly = false; $("savedBtn").setAttribute("aria-pressed", "false"); }
+    load(false);
+  }, 350);
+});
+$("region").addEventListener("change", function(){ load(false); });
+$("more").addEventListener("click", function(){ S.page++; load(true); });
+$("typeSeg").addEventListener("click", function(e){
+  var b = e.target.closest("button"); if (!b) return;
+  S.type = b.dataset.t;
+  [].forEach.call($("typeSeg").children, function(x){ x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+  render();
+});
+$("platRow").addEventListener("click", function(e){
+  var m = e.target.closest("[data-mine]");
+  if (m){ S.onlyMine = !S.onlyMine; ls.set("sh2-onlymine", S.onlyMine); render(); return; }
+  var b = e.target.closest(".chip"); if (!b) return;
+  S.plats[b.dataset.id] = !S.plats[b.dataset.id]; render();
+});
+$("savedBtn").addEventListener("click", function(){
+  S.savedOnly = !S.savedOnly; this.setAttribute("aria-pressed", S.savedOnly ? "true" : "false"); S.plats = {}; load(false);
+});
+$("legalbar").addEventListener("click", function(e){
+  var b = e.target.closest("[data-legal]");
+  if (b){ showLegal(b.dataset.legal); return; }
+  if (e.target.closest("[data-cancel]")) showCancel(false);
+});
+$("svcBtn").addEventListener("click", function(){ if (requirePlus("Meine Dienste")) showServices(); });
+$("plusBtn").addEventListener("click", function(){ showPlus(); });
+$("home").addEventListener("click", function(e){
+  e.preventDefault();
+  if (S.modal) { S.modal = null; S.dd = null; S.refresh = null; $("dlg").hidden = true; document.body.style.overflow = ""; }
+  S.q = ""; S.type = ""; S.plats = {}; S.savedOnly = false; $("q").value = "";
+  [].forEach.call($("typeSeg").children, function(x, n){ x.setAttribute("aria-pressed", n === 0 ? "true" : "false"); });
+  $("savedBtn").setAttribute("aria-pressed", "false");
+  window.scrollTo({ top:0, behavior:"smooth" });
+  load(false);
+});
+window.addEventListener("hashchange", function(){ if (location.hash.indexOf("#liste=") === 0) showCompare(location.hash.slice(7)); });
+
+updateButtons();
+load(false);
+if (location.hash.indexOf("#liste=") === 0) showCompare(location.hash.slice(7));
+checkChanges();
+</script>
+</body>
+</html>
